@@ -1,71 +1,260 @@
-const root = document.documentElement;
-const toggle = document.querySelector('.theme-toggle');
-const toggleLabel = toggle?.querySelector('.label');
-const cursor = document.querySelector('.cursor');
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-// Tema persistente com fallback seguro quando o armazenamento estiver indisponível.
-let isDark = true;
-try {
-  const savedTheme = localStorage.getItem('theme');
-  if (savedTheme === 'dark' || savedTheme === 'light') isDark = savedTheme === 'dark';
-} catch { /* O tema continua funcionando sem localStorage. */ }
+document.addEventListener('DOMContentLoaded', () => {
 
-function applyTheme(dark, persist = false) {
-  isDark = dark;
-  root.dataset.theme = dark ? 'dark' : 'light';
-  toggle?.setAttribute('aria-pressed', String(dark));
-  if (toggleLabel) toggleLabel.textContent = dark ? 'Escuro' : 'Claro';
-  if (persist) {
-    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { /* Ignora armazenamento bloqueado. */ }
+  // Ano automático no rodapé
+  const yearEl = document.getElementById('currentYear');
+
+  if (yearEl) {
+    yearEl.textContent = new Date().getFullYear();
   }
-}
 
-applyTheme(isDark);
-toggle?.addEventListener('click', () => applyTheme(!isDark, true));
 
-// Patinha acompanha o ponteiro com uma transição CSS leve.
-if (finePointer && cursor) {
-  root.classList.add('has-custom-cursor');
-  let frame = 0;
-  window.addEventListener('pointermove', (event) => {
-    if (frame) cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      cursor.style.left = `${event.clientX}px`;
-      cursor.style.top = `${event.clientY}px`;
-      cursor.classList.add('is-visible');
-      frame = 0;
+  // Barra de progresso da página
+  const scrollProgress = document.getElementById('scrollProgress');
+
+  const updateScrollProgress = () => {
+    if (!scrollProgress) return;
+
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+
+    const progress = docHeight > 0
+      ? (scrollTop / docHeight) * 100
+      : 0;
+
+    scrollProgress.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+  };
+
+  window.addEventListener('scroll', updateScrollProgress, { passive: true });
+  updateScrollProgress();
+
+
+  // Menu mobile
+  const menuToggle = document.getElementById('menuToggle');
+  const navMenu = document.getElementById('navMenu');
+
+  const closeMenu = () => {
+    if (!menuToggle || !navMenu) return;
+
+    navMenu.classList.remove('open');
+    menuToggle.classList.remove('open');
+    menuToggle.setAttribute('aria-expanded', 'false');
+  };
+
+  if (menuToggle && navMenu) {
+
+    menuToggle.addEventListener('click', () => {
+      const isOpen = navMenu.classList.toggle('open');
+
+      menuToggle.classList.toggle('open', isOpen);
+      menuToggle.setAttribute('aria-expanded', String(isOpen));
     });
-  }, { passive: true });
 
-  document.addEventListener('pointerover', (event) => {
-    if (event.target.closest('a, button, [data-cursor="hover"]')) cursor.classList.add('is-hovering');
-  });
-  document.addEventListener('pointerout', (event) => {
-    if (!event.target.closest('a, button, [data-cursor="hover"]')) return;
-    const next = event.relatedTarget?.closest?.('a, button, [data-cursor="hover"]');
-    if (!next) cursor.classList.remove('is-hovering');
-  });
-  window.addEventListener('pointerdown', () => cursor.classList.add('is-pressed'));
-  window.addEventListener('pointerup', () => cursor.classList.remove('is-pressed'));
-  document.addEventListener('mouseleave', () => cursor.classList.remove('is-visible'));
-  document.addEventListener('mouseenter', () => cursor.classList.add('is-visible'));
-}
-
-// Revelações progressivas sem esconder conteúdo quando animações são reduzidas.
-if (!reduceMotion && 'IntersectionObserver' in window) {
-  const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add('is-revealed');
-      observer.unobserve(entry.target);
+    navMenu.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', closeMenu);
     });
-  }, { threshold: 0.12 });
-  document.querySelectorAll('[data-scroll], [data-reveal]').forEach((element) => {
-    element.classList.add('will-reveal');
-    revealObserver.observe(element);
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeMenu();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 680) {
+        closeMenu();
+      }
+    });
+  }
+
+
+  // Destacar seção atual no menu
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('.nav a[href^="#"]');
+
+  const highlightActiveLink = () => {
+    const scrollPosition = window.scrollY + 140;
+
+    sections.forEach(section => {
+      const top = section.offsetTop;
+      const height = section.offsetHeight;
+      const id = section.getAttribute('id');
+
+      if (scrollPosition >= top && scrollPosition < top + height) {
+        navLinks.forEach(link => {
+          link.classList.toggle(
+            'active-link',
+            link.getAttribute('href') === `#${id}`
+          );
+        });
+      }
+    });
+  };
+
+  window.addEventListener('scroll', highlightActiveLink, { passive: true });
+  highlightActiveLink();
+
+
+  // Animações de entrada ao rolar a página
+  const revealElements = document.querySelectorAll('.reveal');
+
+  if ('IntersectionObserver' in window) {
+
+    revealElements.forEach((element, index) => {
+      element.style.setProperty('--reveal-delay', `${(index % 5) * 80}ms`);
+    });
+
+    const revealObserver = new IntersectionObserver(
+      (entries, observer) => {
+
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('active');
+            observer.unobserve(entry.target);
+          }
+        });
+
+      },
+      {
+        threshold: 0.12,
+        rootMargin: '0px 0px -40px 0px'
+      }
+    );
+
+    revealElements.forEach(element => {
+      revealObserver.observe(element);
+    });
+
+  } else {
+    revealElements.forEach(element => {
+      element.classList.add('active');
+    });
+  }
+
+
+  // Cursor animado no bloco de código
+  const codeBlock = document.querySelector('.code-block code');
+
+  if (codeBlock) {
+    const cursor = document.createElement('span');
+
+    cursor.className = 'code-cursor';
+    cursor.textContent = '▋';
+
+    codeBlock.appendChild(cursor);
+  }
+
+
+  // Filtros dos projetos
+  const filterButtons = document.querySelectorAll('.filter-btn');
+  const projectCards = document.querySelectorAll('.project-card');
+
+  filterButtons.forEach(btn => {
+
+    btn.addEventListener('click', () => {
+
+      filterButtons.forEach(button => {
+        button.classList.remove('active');
+      });
+
+      btn.classList.add('active');
+
+      const category = btn.dataset.filter;
+
+      projectCards.forEach(card => {
+
+        const match = category === 'all' ||
+          card.dataset.category === category;
+
+        if (match) {
+
+          card.classList.remove('hidden');
+
+          card.classList.remove('project-enter');
+
+          void card.offsetWidth;
+
+          card.classList.add('project-enter');
+
+        } else {
+
+          card.classList.remove('project-enter');
+          card.classList.add('hidden');
+
+        }
+
+      });
+
+    });
+
   });
-} else {
-  document.querySelectorAll('[data-scroll], [data-reveal]').forEach((element) => element.classList.add('is-revealed'));
-}
+
+
+  // Copiar e-mail
+  const copyBtn = document.getElementById('copyEmailBtn');
+  const copyFeedback = document.getElementById('copyFeedback');
+
+  let feedbackTimeout;
+
+  const showCopyFeedback = () => {
+    if (!copyFeedback) return;
+
+    copyFeedback.classList.add('show');
+
+    clearTimeout(feedbackTimeout);
+
+    feedbackTimeout = setTimeout(() => {
+      copyFeedback.classList.remove('show');
+    }, 2500);
+  };
+
+  if (copyBtn) {
+
+    copyBtn.addEventListener('click', async () => {
+
+      const email = copyBtn.dataset.email;
+
+      if (navigator.clipboard && window.isSecureContext) {
+
+        try {
+          await navigator.clipboard.writeText(email);
+          showCopyFeedback();
+          return;
+
+        } catch (err) {
+          window.location.href = `mailto:${email}`;
+          return;
+        }
+
+      }
+
+      const textArea = document.createElement('textarea');
+
+      textArea.value = email;
+      textArea.style.position = 'fixed';
+      textArea.style.opacity = '0';
+
+      document.body.appendChild(textArea);
+      textArea.select();
+
+      try {
+        const copied = document.execCommand('copy');
+
+        if (copied) {
+          showCopyFeedback();
+        } else {
+          window.location.href = `mailto:${email}`;
+        }
+
+      } catch (err) {
+        window.location.href = `mailto:${email}`;
+
+      } finally {
+        document.body.removeChild(textArea);
+      }
+
+    });
+
+  }
+
+});
