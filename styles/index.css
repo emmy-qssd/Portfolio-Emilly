@@ -624,9 +624,14 @@ h3 {
 
 /* Animação de entrada ao rolar */
 .reveal {
-  opacity: 0;
-  transform: translateY(20px);
+  opacity: 1;
+  transform: none;
   transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.reveal {
+  opacity: 1;
+  transform: none;
 }
 
 .reveal.active {
@@ -762,8 +767,8 @@ RESPONSIVIDADE (Tablets e Celulares)
 
 /* Entrada suave dos elementos */
 .reveal {
-  opacity: 0;
-  transform: translateY(28px) scale(0.98);
+  opacity: 1;
+  transform: none;
   transition:
     opacity 0.7s ease,
     transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
